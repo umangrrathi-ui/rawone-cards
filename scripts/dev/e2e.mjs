@@ -237,6 +237,44 @@ ok(csv2.status === 200 && csvText.includes("'=HYPERLINK"), "CSV escapes formula 
 const notAdmin = await A("/api/admin/users");
 ok(notAdmin.status === 403, "normal user can't open admin API");
 
+// ---------- tags (admin's own NFC tags / cards / QR codes) ----------
+ok((await A("/api/admin/tags")).status === 403, "normal user can't open tags");
+const badTag = await ADM("/api/admin/tags", { method: "POST", body: { name: "Bad", action: "link", target: { url: "javascript:alert(1)" } } });
+ok(badTag.status === 400 && !!badTag.j.errors?.url, "tag refuses a non-web link");
+const mk = await ADM("/api/admin/tags", { method: "POST", body: { name: "Desk tag", kind: "nfc_tag", action: "link", target: { url: "https://example.com/catalogue" } } });
+ok(mk.status === 201, "admin creates a link tag", JSON.stringify(mk.j));
+let tg = (await ADM("/api/admin/tags")).j.tags?.find((t) => t.id === mk.j.id);
+ok(/^[a-z0-9]{8}$/.test(tg?.code || ""), "tag gets a permanent code");
+const tap = await anon(`/t/${tg.code}`, { raw: true });
+ok(tap.status === 302 && tap.headers.get("location") === "https://example.com/catalogue", "tapping a link tag redirects", String(tap.status));
+await anon(`/t/${tg.code}`, { raw: true, headers: { "user-agent": "WhatsApp/2.0 preview bot" } });
+tg = (await ADM("/api/admin/tags")).j.tags.find((t) => t.id === mk.j.id);
+ok(tg.taps === 1 && tg.taps30 === 1, "taps are counted, bots are not", `${tg.taps}/${tg.taps30}`);
+const toCard = await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "Desk tag", kind: "nfc_card", action: "card", target: { slug } } });
+ok(toCard.status === 200, "same tag re-pointed at a card");
+const tapCard = await anon(`/t/${tg.code}`, { raw: true });
+ok(tapCard.status === 302 && tapCard.headers.get("location").endsWith(`/${slug}?s=nfc`), "tag now opens the card as an NFC visit", tapCard.headers.get("location") || "");
+const noCard = await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "Desk tag", action: "card", target: { slug: "no-such-card-here" } } });
+ok(noCard.status === 400 && !!noCard.j.errors?.slug, "tag refuses a card that doesn't exist");
+await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "Pay tag", kind: "qr", action: "upi", target: { pa: "shop@okbank", pn: "Test Shop", am: "499.50", tn: "Order 12" } } });
+const tapUpi = await anon(`/t/${tg.code}`, { raw: true });
+ok(tapUpi.status === 302 && tapUpi.headers.get("location").endsWith(`/tag/${tg.code}`), "UPI tag goes to its pay page");
+const payPage = await (await anon(`/tag/${tg.code}`, { raw: true })).text();
+ok(payPage.includes("upi://pay?pa=shop%40okbank") && payPage.includes("am=499.5"), "pay page carries the UPI link");
+const badUpi = await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "Pay tag", action: "upi", target: { pa: "not a upi id", pn: "x" } } });
+ok(badUpi.status === 400 && !!badUpi.j.errors?.pa, "bad UPI ID refused");
+await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "My contact", action: "contact", target: { name: "Asha Mehta", phone: "9876543210", email: "asha@example.com" } } });
+const tagVcf = await anon(`/t/${tg.code}`, { raw: true });
+const tagVcfText = await tagVcf.text();
+ok((tagVcf.headers.get("content-type") || "").startsWith("text/vcard") && tagVcfText.includes("FN:Asha Mehta") && tagVcfText.includes("+919876543210"), "contact tag downloads a vCard");
+const hookOff = await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "Lights", action: "hook", target: { url: "https://169.254.169.254/latest" } } });
+ok(hookOff.status === 400 && !!hookOff.j.errors?.url, "automation tag can't call a host outside the allowlist");
+ok((await anon("/api/tag/run", { method: "POST", body: { code: tg.code } })).status === 404, "only automation tags can be run");
+ok((await ADM(`/api/admin/tags/${tg.id}/qr`, { raw: true })).headers.get("content-type") === "image/png", "tag QR downloads as PNG");
+await ADM(`/api/admin/tags/${tg.id}`, { method: "PUT", body: { name: "My contact", action: "contact", status: "off", target: { name: "Asha Mehta", phone: "9876543210" } } });
+ok((await anon(`/t/${tg.code}`, { raw: true })).status === 404, "a tag that is turned off stops working");
+ok((await ADM(`/api/admin/tags/${tg.id}`, { method: "DELETE" })).status === 200 && (await anon(`/t/${tg.code}`, { raw: true })).status === 404, "deleted tag is gone");
+
 // report + block
 const rep = await anon("/api/report", { method: "POST", body: { slug, reason: "fake", note: "test" } });
 ok(rep.status === 200, "visitor can report a card");

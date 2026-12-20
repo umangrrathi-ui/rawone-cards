@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/client";
+import Tags from "./Tags";
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const yearFromNow = () => new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10);
@@ -14,6 +15,7 @@ export default function Admin({ isAdmin }) {
 
   const load = useCallback(async () => {
     setRows(null);
+    if (tab === "tags") return;
     try {
       if (tab === "users") setRows((await api(`/api/admin/users?q=${encodeURIComponent(qtext)}`, { method: "GET" })).users);
       if (tab === "cards") setRows((await api(`/api/admin/cards?q=${encodeURIComponent(qtext)}`, { method: "GET" })).cards);
@@ -47,18 +49,19 @@ export default function Admin({ isAdmin }) {
           <p className="ui-sub">Every change here is written to the audit log.</p>
         </div>
         <div className="ed-seg" role="tablist">
-          {["users", "cards", "reports"].map((t) => (
+          {["users", "cards", "reports", ...(isAdmin ? ["tags"] : [])].map((t) => (
             <button key={t} type="button" role="tab" aria-pressed={tab === t} onClick={() => setTab(t)}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
           ))}
         </div>
       </div>
-      {tab !== "reports" ? (
+      {tab === "users" || tab === "cards" ? (
         <input className="ui-in" style={{ maxWidth: 360, marginBottom: 16 }} placeholder={tab === "users" ? "Search name or email" : "Search link or owner email"} value={qtext} onChange={(e) => setQtext(e.target.value)} aria-label="Search" />
       ) : null}
       {msg ? <p className="ui-alert is-ok" style={{ marginBottom: 16 }}>{msg}</p> : null}
-      <div className="ui-panel ui-table-wrap">
+      {tab === "tags" ? <Tags /> : null}
+      <div className="ui-panel ui-table-wrap" hidden={tab === "tags"}>
         {!rows ? (
           <p className="ui-note">Loading…</p>
         ) : !rows.length ? (
