@@ -2,13 +2,13 @@ import { baseUrl, json } from "../../../../lib/api";
 import { handle } from "../../../../lib/handler";
 import { need } from "../../../../lib/auth";
 import { audit } from "../../../../lib/users";
-import { countMyTags, createTag, hookHosts, listMyTags, MAX_TAGS, readTag } from "../../../../lib/tags";
+import { countMyTags, createTag, listMyTags, MAX_TAGS, readTag } from "../../../../lib/tags";
 
 // Admin only: your own NFC tags, NFC cards and QR codes.
 export const GET = handle(async () => {
   const { user, res } = await need({ admin: true });
   if (res) return res;
-  return json({ tags: await listMyTags(user.id), base: baseUrl(), hookHosts: hookHosts() });
+  return json({ tags: await listMyTags(user.id), base: baseUrl() });
 });
 
 export const POST = handle(async (req) => {

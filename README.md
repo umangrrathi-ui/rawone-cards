@@ -20,7 +20,7 @@ Phase 1 (MVP) code complete. Next: run it on the VPS behind the existing Traefik
 - [x] Super admin panel (users, cards, block, manual Pro on/off)
 - [x] Tags: register your own NFC tags, NFC cards and QR codes in Admin > Tags (see below)
 - [ ] 29 more designs (35 total)
-- [x] VPS setup script, docker-compose (Traefik labels), backups, deploy pipeline, e2e in CI (~85 checks)
+- [x] VPS setup script, docker-compose (Traefik labels), backups, deploy pipeline, e2e in CI (~75 checks)
 - [ ] Run it on the VPS, DNS record for `card`, Resend/Turnstile/R2 keys
 
 ## Tags (Admin > Tags)
@@ -30,14 +30,10 @@ Write that link to the tag once; what it does can be changed any time from the a
 
 | Tag does | What happens on tap / scan |
 | --- | --- |
-| Open a link | 302 to any web address (site, catalogue PDF, review link) |
-| Open a digital card | 302 to the card, counted as an NFC or QR visit |
-| Take a UPI payment | A pay page with a "Pay with a UPI app" button and a UPI QR (browsers don't follow a redirect straight into an app) |
+| Open a link | 302 to any web address (site, digital card, catalogue PDF, review link) |
 | Save a contact | Downloads a vCard |
-| Run an automation | The `/tag/<code>` page POSTs `{ tag, code, kind, at }` to a webhook (for example n8n) |
 
 - **Writing NFC tags** uses Web NFC, which only exists in Chrome on Android over HTTPS. Use NTAG213/215/216 tags. QR download works everywhere.
-- **Automation tags** are off until `TAG_HOOK_HOSTS` lists the hostnames a tag may call (for example `n8n.example.com`). Only https links on those hosts are accepted, redirects are not followed, the link is encrypted in the database, and a tag fires at most once every 3 seconds. The n8n Webhook node must accept **POST**. Anyone who can tap the tag can run it, so don't put a door lock behind one.
 - Taps are counted per tag (bots and link previews are skipped). Admin only, 2FA required, every change is in the audit log.
 
 ## Run locally

@@ -25,7 +25,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
 
-  # Production image + MySQL + Redis exactly as on the VPS, then the ~85-check end-to-end suite.
+  # Production image + MySQL + Redis exactly as on the VPS, then the ~75-check end-to-end suite.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20

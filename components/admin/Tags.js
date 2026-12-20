@@ -3,17 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/client";
 
 const KINDS = { nfc_tag: "NFC tag", nfc_card: "NFC card", qr: "QR code" };
-const ACTIONS = { link: "Open a link", card: "Open a digital card", upi: "Take a UPI payment", contact: "Save a contact", hook: "Run an automation" };
+const ACTIONS = { link: "Open a link", contact: "Save a contact" };
 const BLANK = { name: "", kind: "nfc_tag", action: "link", status: "on", target: {} };
 const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Never");
 
 function summary(t) {
   const g = t.target || {};
   if (t.action === "link") return g.url;
-  if (t.action === "card") return t.cardSlug ? `/${t.cardSlug}` : "Card was deleted";
-  if (t.action === "upi") return `${g.pa}${g.am ? ` · ₹${g.am}` : ""}`;
-  if (t.action === "contact") return [g.name, g.phone].filter(Boolean).join(" · ");
-  return g.label || "Webhook";
+  return [g.name, g.phone || g.email].filter(Boolean).join(" · ");
 }
 
 function Field({ label, hint, err, children }) {
@@ -30,7 +27,6 @@ function Field({ label, hint, err, children }) {
 export default function Tags() {
   const [tags, setTags] = useState(null);
   const [base, setBase] = useState("");
-  const [hosts, setHosts] = useState([]);
   const [form, setForm] = useState(null); // null = closed; { id?, ...tag } = open
   const [errs, setErrs] = useState({});
   const [msg, setMsg] = useState(null);
@@ -44,7 +40,6 @@ export default function Tags() {
       const r = await api("/api/admin/tags", { method: "GET" });
       setTags(r.tags);
       setBase(r.base);
-      setHosts(r.hookHosts || []);
     } catch (e) {
       setMsg({ text: e.message });
       setTags([]);
@@ -68,7 +63,7 @@ export default function Tags() {
   function edit(t) {
     setErrs({});
     setMsg(null);
-    setForm(t ? { id: t.id, name: t.name, kind: t.kind, action: t.action, status: t.status, target: t.action === "card" ? { slug: t.cardSlug } : { ...t.target } } : { ...BLANK });
+    setForm(t ? { id: t.id, name: t.name, kind: t.kind, action: t.action, status: t.status, target: { ...t.target } } : { ...BLANK });
   }
 
   async function save(e) {
@@ -90,7 +85,7 @@ export default function Tags() {
 
   async function toggle(t) {
     try {
-      await api(`/api/admin/tags/${t.id}`, { method: "PUT", body: { name: t.name, kind: t.kind, action: t.action, status: t.status === "on" ? "off" : "on", target: t.action === "card" ? { slug: t.cardSlug } : t.target } });
+      await api(`/api/admin/tags/${t.id}`, { method: "PUT", body: { name: t.name, kind: t.kind, action: t.action, status: t.status === "on" ? "off" : "on", target: t.target } });
       load();
     } catch (x) {
       say(x.message, false);
@@ -170,28 +165,9 @@ export default function Tags() {
           </Field>
 
           {form.action === "link" ? (
-            <Field label="Link" hint="A website, catalogue PDF, Google review link, WhatsApp link, anything on the web." err={errs.url}>
+            <Field label="Link" hint="A website, your digital card, a catalogue PDF, a Google review link, anything on the web." err={errs.url}>
               {inT("url", { inputMode: "url", placeholder: "https://" })}
             </Field>
-          ) : null}
-          {form.action === "card" ? (
-            <Field label="Card link name" hint={`The part after ${base.replace(/^https?:\/\//, "")}/`} err={errs.slug}>
-              {inT("slug", { placeholder: "umang-rathi", autoCapitalize: "none" })}
-            </Field>
-          ) : null}
-          {form.action === "upi" ? (
-            <>
-              <Field label="UPI ID" err={errs.pa}>
-                {inT("pa", { placeholder: "name@bank", autoCapitalize: "none" })}
-              </Field>
-              <Field label="Name shown to the payer" err={errs.pn}>
-                {inT("pn", { maxLength: 60 })}
-              </Field>
-              <Field label="Amount in ₹ (optional)" hint="Leave empty to let the payer type the amount." err={errs.am}>
-                {inT("am", { inputMode: "decimal" })}
-              </Field>
-              <Field label="Note (optional)">{inT("tn", { maxLength: 60 })}</Field>
-            </>
           ) : null}
           {form.action === "contact" ? (
             <>
@@ -208,20 +184,6 @@ export default function Tags() {
               <Field label="Company (optional)">{inT("company", { maxLength: 80 })}</Field>
               <Field label="Website (optional)" err={errs.website}>
                 {inT("website", { inputMode: "url" })}
-              </Field>
-            </>
-          ) : null}
-          {form.action === "hook" ? (
-            <>
-              <Field
-                label="Webhook link"
-                hint={hosts.length ? `Must be an https link on ${hosts.join(" or ")}. The tag sends it a POST request.` : "Automation tags are off until TAG_HOOK_HOSTS is set on the server."}
-                err={errs.url}
-              >
-                {inT("url", { inputMode: "url", placeholder: "https://", autoCapitalize: "none" })}
-              </Field>
-              <Field label="Shown on the phone after the tap (optional)" hint="Example: Living room lights">
-                {inT("label", { maxLength: 60 })}
               </Field>
             </>
           ) : null}
