@@ -18,9 +18,23 @@ Phase 1 (MVP) code complete. Next: run it on the VPS behind the existing Traefik
 - [x] Card builder + dashboard (stats, leads, CSV)
 - [x] Public card page, Save contact, NFC/QR links, tracking
 - [x] Super admin panel (users, cards, block, manual Pro on/off)
+- [x] Tags: register your own NFC tags, NFC cards and QR codes in Admin > Tags (see below)
 - [ ] 29 more designs (35 total)
-- [x] VPS setup script, docker-compose (Traefik labels), backups, deploy pipeline, e2e in CI (64 checks)
+- [x] VPS setup script, docker-compose (Traefik labels), backups, deploy pipeline, e2e in CI (~75 checks)
 - [ ] Run it on the VPS, DNS record for `card`, Resend/Turnstile/R2 keys
+
+## Tags (Admin > Tags)
+
+For the admin's own use. Each tag (NFC sticker, NFC card or printed QR) gets one permanent link, `/t/<code>`.
+Write that link to the tag once; what it does can be changed any time from the admin screen.
+
+| Tag does | What happens on tap / scan |
+| --- | --- |
+| Open a link | 302 to any web address (site, digital card, catalogue PDF, review link) |
+| Save a contact | Downloads a vCard |
+
+- **Writing NFC tags** uses Web NFC, which only exists in Chrome on Android over HTTPS. Use NTAG213/215/216 tags. QR download works everywhere.
+- Taps are counted per tag (bots and link previews are skipped). Admin only, 2FA required, every change is in the audit log.
 
 ## Run locally
 
